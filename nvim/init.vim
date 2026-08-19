@@ -48,7 +48,7 @@ Plug 'nvim-treesitter/nvim-treesitter', {'do': ':TSUpdate'}
 Plug 'nvim-lua/plenary.nvim'
 Plug 'nvim-telescope/telescope.nvim'
 " debugger
-Plug 'puremourning/vimspector'
+"Plug 'puremourning/vimspector'
 " typescript
 Plug 'pangloss/vim-javascript'    " JavaScript support
 Plug 'leafgarland/typescript-vim' " TypeScript syntax
@@ -59,6 +59,9 @@ call plug#end()
 
 "" VIM configuration
 set encoding=utf-8
+set fileencodings=utf-8
+set termencoding=utf-8
+scriptencoding utf-8
 set nu                  " Show line number.
 set smartcase           " Search with sensitive with capitals.
 set ignorecase

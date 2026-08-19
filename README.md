@@ -26,10 +26,11 @@ sudo apt-get install nodejs
 sudo npm install -g yarn
 ```
 
-## 
+## Neovim Plugins
+
 ```bash
-git clone https://github.com/r4v3n-k/vim-env
-mv vim-env/nvim ~/.config
+git clone https://github.com/atonovum/dev-settings
+mv dev-settings/nvim ~/.config
 
 # install vim-plug
 curl -fLo ~/.local/share/nvim/site/autoload/plug.vim --create-dirs \
