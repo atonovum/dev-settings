@@ -44,9 +44,18 @@ yarn install
 yarn build
 ```
 
-## Herdr (Multi-Files Layout & Mod)
+## Herdr (Multi-Files + Dev Mods Suite)
 
-`herdr-app/` contains a custom Herdr layout (`Herdr (Multi-Files)`) and `multi-files` mod adding multi-file tabs, split view, read-only/edit mode with local & remote saving, and opening files beside terminals.
+`herdr-app/` contains a custom Herdr layout (`Herdr (Multi-Files)`), merged `keys.json`, and 7 synced mods:
+
+- **`multi-files`**: Multi-file tabs, top/bottom & side-by-side split view, read-only/edit mode with safe local & remote saving, and opening files beside terminals.
+- **`tabs-ports`**: Modern `sheet-tabs` bar extended with **`Ports`** (with unseen-port badge) and **`Insights`** buttons.
+- **`over9k-usage`** (`herunan/herdr-over9k`): 30px bottom strip showing Claude, Codex, and Gemini 5-hour/weekly quota limits and reset timers.
+- **`insights`** (`GaganSD/coding-agent-toolkit`): Native token usage & model ranking dashboard across Claude Code, Codex, OpenCode, Antigravity, and Pi (requires Node.js 22.15+).
+- **`claude-usage`** (`cunderw/herdr-claude-usage`): Detailed Claude Code 5-hour/weekly limits, forecast, 7-day cost chart, and per-agent breakdown.
+- **`ports`** (`ship-it-mind/herdr-ports`): VS Code-style Ports panel detecting listening ports on SSH machines (e.g. `ubuntu-2504`) with 1-click forwarding.
+- **`git`** (`JeHwanYoo/herdr-git-mods`): Full Git client overlay/pane with working changes, side-by-side diff, commit graph, and branch/rebase actions.
+- **Browser (`zenbu-labs/terminal-browser`)**: Real Chromium rendering inside Herdr panes via Kitty graphics + CDP agent integration.
 
 ### Install / Sync on Another Machine
 
@@ -56,29 +65,25 @@ git clone git@github.com:atonovum/dev-settings.git ~/Workspace/dev-settings
 # Or update existing repo:
 cd ~/Workspace/dev-settings && git pull
 
-# Link layout and mod into ~/.config/herdr-app (hot-reloads automatically)
+# Link layout, keys.json, and all 7 mods into ~/.config/herdr-app (hot-reloads automatically)
 ./herdr-app/install.sh
 
 # Switch to the custom layout in a running Herdr window (or press Ctrl+Shift+L)
 herdr-app do layout.switch '{"name":"main-multifile"}'
+
+# Install terminal-browser (browser inside Herdr terminal panes)
+curl -fsSL https://terminal-browser.sh/install | bash
 ```
 
-### Usage
+### Shortcuts & Usage
 
-- **Multi-File Tabs**
-  - Click files in the tree to open them in tabs at the top of the `Files` panel.
-  - Close a tab with its `×` button or **middle-click**; close all tabs with the `×` button in the panel header.
-  - When the panel width is `560px` or wider, the file tree stays visible on the left alongside the editor. Toggle the tree anytime with the left-panel icon in the header.
-- **Split View (2 Files Side-by-Side or Top/Bottom)**
-  - Use the **Split Top/Bottom** or **Split Left/Right** buttons in the header to view two open files simultaneously.
-  - **Right-click** or **Shift+click** any file in the tree or tab bar to open it directly in the second split slot.
-  - Click a split slot to target it for subsequent file clicks; use `⇄` to swap slots or `×` to close the split.
-- **Edit & Save (Local & Remote Machines)**
-  - Files open in **read-only** mode by default. Click **`Edit`** in the editor header to enable editing (`Editing` badge + accent border when focused).
-  - Unsaved changes show an orange dot (`●`) on the tab and header.
-  - Save with **`Save`** or **`⌘S`** (`Ctrl+S`), discard changes with **`↺`**, or press **`Esc`** to release editor focus.
-  - Conflict check prevents silently overwriting files modified externally on disk (offers **Overwrite** or reload `↻`). Files over 400 KB remain read-only.
-- **Open Files Beside Terminals (Independent Panes)**
-  - Click the split icon (`split-right`) on any file tree row or editor header (or the layers icon in the panel header) to open that file as an independent Herdr pane beside your terminal.
-- **Switch Back to Default Layout**
-  - Press `Ctrl+Shift+L` (or `Settings → Look`) to switch between `Herdr (Multi-Files)` and the default `Herdr` (`main`) layout anytime.
+| Feature | How to Open / Use |
+| :--- | :--- |
+| **Multi-File Viewer & Editor** | Top bar **`Files`** button (click to open tabs, right-click / `Shift+click` to split, **`Edit`** + **`⌘S`** to edit/save, split icon to open beside terminal) |
+| **Ports (SSH Port Forwarding)** | Top bar **`Ports`** button or **`Ctrl+Shift+R`** |
+| **Insights Dashboard** | Top bar **`Insights`** button |
+| **Over9k Usage Strip** | Always docked at the bottom (30px); hover for full limits |
+| **Claude Usage Popup / Pane** | **`Ctrl+B u`** (popup) or **`Ctrl+B y`** (right split pane) |
+| **Git Client** | **`⌘G`** (`Cmd+G`) |
+| **Terminal Browser** | Run `terminal-browser open http://localhost:3000` inside any Herdr pane |
+| **Switch Back to Default Layout** | **`Ctrl+Shift+L`** (or `Settings → Look`) |

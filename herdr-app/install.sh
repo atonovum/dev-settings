@@ -10,20 +10,46 @@ mkdir -p "$HERDR_DIR/layouts" "$HERDR_DIR/mods"
 rm -f "$HERDR_DIR/layouts/main-multifile.json"
 ln -s "$SCRIPT_DIR/layouts/main-multifile.json" "$HERDR_DIR/layouts/main-multifile.json"
 
-# Symlink custom multi-files mod (remove existing directory or symlink cleanly)
-if [ -L "$HERDR_DIR/mods/multi-files" ]; then
-  rm -f "$HERDR_DIR/mods/multi-files"
-elif [ -d "$HERDR_DIR/mods/multi-files" ]; then
-  rm -rf "$HERDR_DIR/mods/multi-files"
+# Symlink keys.json (back up existing non-symlink keys.json once)
+if [ -f "$HERDR_DIR/keys.json" ] && [ ! -L "$HERDR_DIR/keys.json" ]; then
+  cp "$HERDR_DIR/keys.json" "$HERDR_DIR/keys.json.bak-$(date +%Y%m%d%H%M%S)"
 fi
-ln -s "$SCRIPT_DIR/mods/multi-files" "$HERDR_DIR/mods/multi-files"
+rm -f "$HERDR_DIR/keys.json"
+ln -s "$SCRIPT_DIR/keys.json" "$HERDR_DIR/keys.json"
 
-echo "Linked Herdr multi-files layout & mod into $HERDR_DIR"
-echo "  - $HERDR_DIR/layouts/main-multifile.json -> $SCRIPT_DIR/layouts/main-multifile.json"
-echo "  - $HERDR_DIR/mods/multi-files -> $SCRIPT_DIR/mods/multi-files"
+# Symlink all custom mods managed by dev-settings
+MODS=(
+  "multi-files"
+  "tabs-ports"
+  "over9k-usage"
+  "insights"
+  "claude-usage"
+  "ports"
+  "git"
+)
+
+for mod in "${MODS[@]}"; do
+  if [ -L "$HERDR_DIR/mods/$mod" ]; then
+    rm -f "$HERDR_DIR/mods/$mod"
+  elif [ -d "$HERDR_DIR/mods/$mod" ]; then
+    rm -rf "$HERDR_DIR/mods/$mod"
+  fi
+  ln -s "$SCRIPT_DIR/mods/$mod" "$HERDR_DIR/mods/$mod"
+done
+
+echo "Linked Herdr layout, keys.json, and ${#MODS[@]} mods into $HERDR_DIR"
 
 if command -v herdr-app >/dev/null 2>&1; then
-  herdr-app check "$HERDR_DIR/mods/multi-files" || true
+  for mod in "${MODS[@]}"; do
+    herdr-app check "$HERDR_DIR/mods/$mod"
+  done
+  echo ""
   echo "To switch layout in a running Herdr window:"
   echo "  herdr-app do layout.switch '{\"name\":\"main-multifile\"}'"
+fi
+
+if ! command -v terminal-browser >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/terminal-browser" ]; then
+  echo ""
+  echo "Optional: install terminal-browser (browser inside Herdr panes):"
+  echo "  curl -fsSL https://terminal-browser.sh/install | bash"
 fi

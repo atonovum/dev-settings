@@ -207,8 +207,13 @@
       ]
     }
   },
-  "type": "row",
+  "type": "column",
+  "resizable": false,
   "children": [
+    {
+      "id": "workspace-row",
+      "type": "row",
+      "children": [
     {
       "id": "sidebar",
       "type": "column",
@@ -296,7 +301,7 @@
           "id": "tabs",
           "type": "block",
           "content": {
-            "mod": "sheet-tabs"
+            "mod": "tabs-ports"
           },
           "size": {
             "px": 46
@@ -377,6 +382,13 @@
                               "bare": true
                             }
                           }
+                        },
+                        {
+                          "id": "ports",
+                          "type": "block",
+                          "content": {
+                            "mod": "ports"
+                          }
                         }
                       ],
                       "active": "files"
@@ -430,6 +442,18 @@
         }
       ],
       "resizable": false
+    }
+      ]
+    },
+    {
+      "id": "over9k-usage",
+      "type": "block",
+      "size": {
+        "px": 30
+      },
+      "content": {
+        "mod": "over9k-usage"
+      }
     }
   ],
   "background": "chrome",
