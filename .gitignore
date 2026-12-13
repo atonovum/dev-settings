@@ -3,4 +3,8 @@
 .claude/
 .codex/
 .agy/
+herdr-app/mods/**/gpui-kit.d.ts
+herdr-app/mods/**/herdr.d.ts
+herdr-app/mods/**/jsconfig.json
+
 
