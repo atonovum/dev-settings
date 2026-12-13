@@ -53,3 +53,9 @@ if ! command -v terminal-browser >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/ter
   echo "Optional: install terminal-browser (browser inside Herdr panes):"
   echo "  curl -fsSL https://terminal-browser.sh/install | bash"
 fi
+
+if [ -d "$HOME/.gemini/antigravity-cli" ]; then
+  echo ""
+  echo "To show Antigravity (agy) 5h/weekly quota in the bottom bar:"
+  echo "  $SCRIPT_DIR/enable-agy-quota.sh on"
+fi

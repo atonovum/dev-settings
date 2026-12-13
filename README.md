@@ -73,6 +73,9 @@ herdr-app do layout.switch '{"name":"main-multifile"}'
 
 # Install terminal-browser (browser inside Herdr terminal panes)
 curl -fsSL https://terminal-browser.sh/install | bash
+
+# Enable Antigravity (agy) 5h/weekly quota reporting for Over9k bottom bar
+./herdr-app/enable-agy-quota.sh on
 ```
 
 ### Shortcuts & Usage
