@@ -389,6 +389,13 @@
                           "content": {
                             "mod": "ports"
                           }
+                        },
+                        {
+                          "id": "swarm",
+                          "type": "block",
+                          "content": {
+                            "mod": "swarm"
+                          }
                         }
                       ],
                       "active": "files"

@@ -1,0 +1,22 @@
+{
+  "place": "none",
+  "focusable": true,
+  "overlay": {
+    "width": 780,
+    "height": 780
+  },
+  "palette": [
+    {
+      "title": "Swarm: Open Multi-Agent Board",
+      "command": "mod.open",
+      "args": { "name": "swarm" },
+      "words": "swarm board agents antigravity agy claude codex pi"
+    },
+    {
+      "title": "Swarm: Open Board in New Tab",
+      "command": "tab.new",
+      "args": { "name": "Swarm", "mod": "swarm" },
+      "words": "swarm tab multi-agent"
+    }
+  ]
+}

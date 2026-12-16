@@ -73,6 +73,12 @@ export default class Tabs extends View {
             const on = panel && !panel.hidden && body?.active === "ports";
             this.choosePanel(space, on ? null : "ports", cx);
             cx.notify();
+          } else if (cmd === "swarm") {
+            const root = layout(), panel = findNode(root, "panel"), body = findNode(root, "panel-body");
+            const space = spaces().find(s => s.active);
+            const on = panel && !panel.hidden && body?.active === "swarm";
+            this.choosePanel(space, on ? null : "swarm", cx);
+            cx.notify();
           } else if (typeof cmd === "string" && cmd.startsWith("ports-forward-")) {
             const space = spaces().find(s => s.active);
             setShared("ports.request", cmd.slice("ports-forward-".length));
@@ -280,7 +286,9 @@ export default class Tabs extends View {
     }
     const baseEnabled = shared("workspace.panels") ?? ["files", "changes"];
     const hasPorts = Boolean(findNode(root, "ports"));
-    const enabled = hasPorts && !baseEnabled.includes("ports") ? [...baseEnabled, "ports"] : baseEnabled;
+    const hasSwarm = Boolean(findNode(root, "swarm"));
+    let enabled = hasPorts && !baseEnabled.includes("ports") ? [...baseEnabled, "ports"] : baseEnabled;
+    if (hasSwarm && !enabled.includes("swarm")) enabled = [...enabled, "swarm"];
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
@@ -291,8 +299,8 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + (hasPorts ? 68 : 0) + 84;
-    const iconWidths = (enabled.filter(panel => panel === "files" || panel === "changes" || panel === "ports").length + 1) * 32;
+    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + (hasPorts ? 68 : 0) + (hasSwarm ? 76 : 0) + 84;
+    const iconWidths = (enabled.filter(panel => panel === "files" || panel === "changes" || panel === "ports" || panel === "swarm").length + 1) * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
@@ -420,6 +428,7 @@ export default class Tabs extends View {
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
         .when(panelIcons && hasPorts, el => el.child(panelButton("ports", "Ports", "mods/ports/ports.svg", Number(shared("ports.unseen") ?? 0) > 0)))
+        .when(panelIcons && hasSwarm, el => el.child(panelButton("swarm", "Swarm", "mods/swarm/swarm.svg")))
         .when(panelIcons, el => el.child(insightsButton))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))

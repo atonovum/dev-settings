@@ -26,6 +26,7 @@ MODS=(
   "claude-usage"
   "ports"
   "git"
+  "swarm"
 )
 
 for mod in "${MODS[@]}"; do
@@ -37,7 +38,20 @@ for mod in "${MODS[@]}"; do
   ln -s "$SCRIPT_DIR/mods/$mod" "$HERDR_DIR/mods/$mod"
 done
 
-echo "Linked Herdr layout, keys.json, and ${#MODS[@]} mods into $HERDR_DIR"
+# Install herdr-swarm agent skills / slash commands (shared across Codex, Claude Code, Antigravity)
+SWARM_ADAPTERS="$SCRIPT_DIR/adapters/herdr-swarm"
+if [ -d "$SWARM_ADAPTERS" ]; then
+  mkdir -p "$HOME/.agents/skills/herdr-swarm" "$HOME/.claude/commands" "$HOME/.gemini/config/skills/herdr-swarm"
+  ln -sf "$SWARM_ADAPTERS/skills/herdr-swarm/SKILL.md" "$HOME/.agents/skills/herdr-swarm/SKILL.md"
+  ln -sf "$SWARM_ADAPTERS/skills/herdr-swarm/SKILL.md" "$HOME/.gemini/config/skills/herdr-swarm/SKILL.md"
+  ln -sf "$SWARM_ADAPTERS/claude/commands/herdr-swarm.md" "$HOME/.claude/commands/herdr-swarm.md"
+  if [ -d "$HOME/.pi/agent" ]; then
+    mkdir -p "$HOME/.pi/agent/extensions"
+    ln -sf "$SWARM_ADAPTERS/pi/extensions/herdr-swarm.ts" "$HOME/.pi/agent/extensions/herdr-swarm.ts"
+  fi
+fi
+
+echo "Linked Herdr layout, keys.json, ${#MODS[@]} mods, and herdr-swarm adapters into $HERDR_DIR"
 
 if command -v herdr-app >/dev/null 2>&1; then
   for mod in "${MODS[@]}"; do

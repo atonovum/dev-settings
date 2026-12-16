@@ -1,4 +1,11 @@
 {
   "place": "bottom",
-  "size": 30
+  "size": 30,
+  "palette": [
+    {
+      "title": "Usage: Sync Quotas Now",
+      "command": "over9k-usage.sync",
+      "words": "usage quota limit sync refresh claude codex gemini agy"
+    }
+  ]
 }

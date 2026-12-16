@@ -59,6 +59,13 @@
     "ctrl-8": "space.select:8",
     "ctrl-9": "space.select:9",
     "cmd-g": "mod.open:git",
+    "cmd-alt-s": "swarm.toggle",
+    "cmd-shift-s": {
+      "command": "mod.open",
+      "args": {
+        "name": "swarm"
+      }
+    },
     "ctrl-b u": "mod.open:claude-usage",
     "ctrl-b y": {
       "command": "pane.split",
@@ -96,6 +103,7 @@
     }
   },
   "layout:main-multifile": {
-    "ctrl-shift-r": "tabs-ports.ports"
+    "ctrl-shift-r": "tabs-ports.ports",
+    "cmd-alt-s": "tabs-ports.swarm"
   }
 }

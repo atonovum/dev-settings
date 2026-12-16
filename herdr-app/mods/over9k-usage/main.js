@@ -31,7 +31,11 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, exec, home, appHome, run, shared, setShared, layout, notify, readTextFile, machines } from "herdr";
+import { theme, exec, home, appHome, run, shared, setShared, layout, notify, readTextFile, machines, checking, nextCommand, window as appWindow } from "herdr";
+
+const FILE_POLL_MS = 30_000;
+const LIVE_SYNC_MS = 180_000; // Auto-sync live quotas (Codex/Claude) every 3 minutes
+const MANUAL_COOLDOWN_MS = 4_000;
 
 const BLOCK = "usage";
 // Is this copy the Over9k layout's (its "usage" block above the footer)? Else it
@@ -74,6 +78,11 @@ function further(a, b) {
 function left(s) {
   s = Math.max(0, Math.round(s));
   return s < 3600 ? `${Math.max(1, Math.floor(s / 60))}m` : s < 86400 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
+}
+function ago(ms) {
+  if (!ms) return "";
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  return s < 45 ? "just now" : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`;
 }
 // A window's length in words: 300 minutes is "5 hours", 10080 "7 days".
 function windowName(min) {
@@ -125,26 +134,90 @@ export default class Usage extends View {
     this.open = new Set(shared("over9k.usageOpen") ?? []);
     this.picked = shared("over9k.usageHeadline") ?? {};
     this.height = 0;
+    this.live = null;
+    this.syncing = false;
+    this.lastSyncAt = 0;
+    this.lastManualAt = 0;
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      await this.load(cx, { live: true });
+      cx.notify();
+      for (;;) {
+        await cx.sleep(FILE_POLL_MS);
+        if (appWindow()?.visible === false) continue;
+        const needLive = Date.now() - this.lastSyncAt >= LIVE_SYNC_MS;
+        await this.load(cx, { live: needLive });
+        cx.notify();
+      }
+    });
     cx.spawn(async (cx) => {
       for (;;) {
-        await this.load(cx);
-        cx.notify();
-        await cx.sleep(30000);
+        const cmd = await nextCommand();
+        if (cmd === "sync" || cmd === "refresh") {
+          this.manualSync(cx);
+        }
       }
     });
   }
 
-  async load(cx) {
-    const dir = `${home()}/.cache/over9k/usage`;
-    const claude = await readJson(`${dir}/claude.json`);
-    const api = claude?.api || claude?.bedrock ? await apiRow(null) : null;
-    const plan = api ? null : (await exec("sh", ["-c", CLAUDE_PLAN]).catch(() => null))?.stdout.trim();
-    const account = (await exec("sh", ["-c", ACCOUNT]).catch(() => null))?.stdout.trim() || null;
-    const codex = await exec("sh", ["-c", CODEX]).then((r) => JSON.parse(r.stdout || "null")).catch(() => null);
-    const agy = await readJson(`${dir}/antigravity.json`);
-    this.mine = { claude, api, plan, account, codex, agy };
-    this.build();
-    this.loadMachines(cx);
+  async fetchLive() {
+    const script = `${appHome().replace(/\\/g, "/")}/mods/over9k-usage/fetch-live.py`;
+    const r = await exec("python3", [script]).catch(() => null)
+      ?? await exec("python", [script]).catch(() => null);
+    try {
+      if (r?.code === 0 && r.stdout) {
+        const parsed = JSON.parse(r.stdout);
+        this.live = parsed;
+        this.lastSyncAt = Date.now();
+        return parsed;
+      }
+    } catch {}
+    return null;
+  }
+
+  manualSync(cx) {
+    if (this.syncing) return;
+    const now = Date.now();
+    if (now - this.lastManualAt < MANUAL_COOLDOWN_MS) return;
+    this.lastManualAt = now;
+    cx.spawn(async (cx) => {
+      await this.load(cx, { live: true, forceRemote: true });
+      cx.notify();
+    });
+  }
+
+  async load(cx, opts = {}) {
+    const wantLive = Boolean(opts.live);
+    if (wantLive) {
+      this.syncing = true;
+      cx.notify();
+    }
+    try {
+      const dir = `${home()}/.cache/over9k/usage`;
+      const livePromise = wantLive ? this.fetchLive() : Promise.resolve(this.live);
+      const [live, claudeFile, planRes, accountRes, codexRes, agy] = await Promise.all([
+        livePromise,
+        readJson(`${dir}/claude.json`),
+        exec("sh", ["-c", CLAUDE_PLAN]).catch(() => null),
+        exec("sh", ["-c", ACCOUNT]).catch(() => null),
+        exec("sh", ["-c", CODEX]).then((r) => JSON.parse(r.stdout || "null")).catch(() => null),
+        readJson(`${dir}/antigravity.json`),
+      ]);
+      const claude = claudeFile ?? (live?.claude?.status === "ok" ? live.claude : null);
+      const api = claude?.api || claude?.bedrock ? await apiRow(null) : null;
+      const plan = api ? null : (planRes?.stdout?.trim() || live?.claude?.plan || null);
+      const account = accountRes?.stdout?.trim() || null;
+      const codex = live?.codex?.status === "ok" ? live.codex : codexRes;
+      this.mine = { claude, liveClaude: live?.claude ?? null, api, plan, account, codex, agy };
+      if (!this.lastSyncAt) this.lastSyncAt = Date.now();
+      this.build();
+      this.loadMachines(cx, Boolean(opts.forceRemote));
+    } finally {
+      if (wantLive) {
+        this.syncing = false;
+        cx.notify();
+      }
+    }
   }
 
   // The newest of this computer's saved limits and the connected computers' that
@@ -162,7 +235,7 @@ export default class Usage extends View {
     // A limit: label, used % (0 once it has reset), seconds to its reset.
     const limit = (label, used, resetsAt) => resetsAt && resetsAt <= now ? { label, used: 0, left: null } : { label, used: Math.max(0, Math.min(100, used ?? 0)), left: resetsAt ? resetsAt - now : null };
 
-    const { api, plan, account, codex } = this.mine;
+    const { api, plan, account, codex, liveClaude } = this.mine;
     const sub = (x) => !x.api && !x.bedrock && (x.five_hour || x.seven_day);
     // A Claude subscription's row, from every reading of its limits.
     const claudeRow = (seen, more) => {
@@ -177,7 +250,14 @@ export default class Usage extends View {
     // This computer's account (none when it's billed by use): its own readings and theirs of it.
     const own = api ? null : account;
     if (api) out.push(api);
-    else claudeRow([this.mine.claude && sub(this.mine.claude) ? this.mine.claude : null, ...theirs.filter((x) => own && x.account === own)].filter(Boolean), { plan: planName(plan) });
+    else {
+      const localClaudeSources = [
+        liveClaude?.status === "ok" && sub(liveClaude) ? liveClaude : null,
+        this.mine.claude && sub(this.mine.claude) ? this.mine.claude : null,
+        ...theirs.filter((x) => own && x.account === own),
+      ].filter(Boolean);
+      claudeRow(localClaudeSources, { plan: planName(plan) });
+    }
     // Accounts only other computers are signed in to: a row each, naming where.
     const others = new Map();
     for (const x of theirs.filter((x) => !own || x.account !== own)) {
@@ -198,7 +278,14 @@ export default class Usage extends View {
     const agy = this.newest(this.mine.agy?.quota ? this.mine.agy : null, "agy", (x) => x.quota && (!this.mine.agy?.plan || x.plan === this.mine.agy.plan));
     if (agy?.quota) {
       const q = agy.quota, at = agy.at ?? now;
-      const b = (key, label) => q[key] && limit(label, (1 - (q[key].remaining_fraction ?? 1)) * 100, q[key].reset_in_seconds != null ? at + q[key].reset_in_seconds : null);
+      const resetEpoch = (item) => {
+        if (item.reset_time) {
+          const parsed = Date.parse(item.reset_time);
+          if (Number.isFinite(parsed)) return parsed / 1000;
+        }
+        return item.reset_in_seconds != null ? at + item.reset_in_seconds : null;
+      };
+      const b = (key, label) => q[key] && limit(label, (1 - (q[key].remaining_fraction ?? 1)) * 100, resetEpoch(q[key]));
       out.push({ key: "gemini", name: "Gemini", plan: planName(agy.plan), limits: [
         b("gemini-5h", "5h"), b("gemini-weekly", "7d"), b("3p-5h", "5h 3rd party"), b("3p-weekly", "7d 3rd party"),
       ].filter(Boolean) });
@@ -208,12 +295,12 @@ export default class Usage extends View {
   }
 
   // Other machines answer on their own time: one that hangs holds up only its row.
-  loadMachines(cx) {
+  loadMachines(cx, force = false) {
     const ready = (machines() ?? []).filter((m) => m.name && m.layout === "ready").map((m) => m.name);
     for (const m of Object.keys(this.machineRows)) if (!ready.includes(m)) delete this.machineRows[m];
     for (const m of Object.keys(this.remote)) if (!ready.includes(m)) delete this.remote[m];
     for (const m of ready) {
-      if (this.fetching.has(m)) continue;
+      if (!force && this.fetching.has(m)) continue;
       this.fetching.add(m);
       cx.spawn(async (cx) => {
         const r = await exec("sh", ["-c", REMOTE], { on: m }).catch(() => null);
@@ -263,9 +350,25 @@ export default class Usage extends View {
   }
 
   // The limit a service's row shows: the one picked for it, or else its fullest.
+  // For Gemini, default to Gemini's own buckets (5h / 7d) so 3rd-party exhaustion doesn't mask Gemini quota.
   headline(s) {
     if (!s.limits?.length) return null;
-    return s.limits.find((l) => l.label === this.picked[s.key]) ?? s.limits.reduce((a, b) => (b.used > a.used ? b : a));
+    const pinned = s.limits.find((l) => l.label === this.picked[s.key]);
+    if (pinned) return pinned;
+    const pool = s.key === "gemini" ? s.limits.filter((l) => !l.label.includes("3rd party")) : s.limits;
+    const list = pool.length ? pool : s.limits;
+    return list.reduce((a, b) => (b.used > a.used ? b : a));
+  }
+
+  cycleHeadline(s, cx) {
+    if (!s.limits || s.limits.length < 2) return;
+    const current = this.headline(s);
+    const idx = Math.max(0, s.limits.findIndex((l) => l.label === current?.label));
+    const next = s.limits[(idx + 1) % s.limits.length];
+    this.picked[s.key] = next.label;
+    setShared("over9k.usageHeadline", this.picked);
+    this.fit();
+    cx.notify();
   }
 
   // The tab a row billed by use is on: the one picked for it, or else the day.
@@ -313,29 +416,65 @@ export default class Usage extends View {
   }
 
   // On its own: one line across the bottom. Each service's name, plan, its headline
-  // limit and when it resets; hover shows every limit.
+  // limit and when it resets; click a service to cycle buckets; right side has live Sync button.
   strip(t, cx) {
     if (this.claudeChecked !== true) { this.claudeChecked = true; this.checkClaude(cx); }
-    const missingClaude = this.claudeHere && !this.claudeOurs && !this.services.some((s) => s.key === "claude");
-    return h_flex().size_full().px(12).gap(18).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(12)
+    const hasClaude = this.services.some((s) => s.key === "claude");
+    const claudeExpired = !hasClaude && this.mine?.liveClaude?.status === "expired";
+    const missingClaude = !hasClaude && !claudeExpired && this.claudeHere && !this.claudeOurs;
+    const syncAge = ago(this.lastSyncAt);
+    const syncTip = this.syncing
+      ? "Syncing live quotas (Codex, Claude, Antigravity, remotes)…"
+      : `Sync live quotas now (auto-syncs every 3m)${syncAge ? `\nLast synced: ${syncAge}` : ""}`;
+    return h_flex().size_full().px(12).gap(14).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(12)
       .children(this.services.map((s) => {
         const top = this.headline(s);
         const p = s.days && this.period(s), sum = s.days && spendIn(s.days, p.days);
-        const all = s.days ? [SPEND_TIP, ...sum.models.map((x) => `${x.name}: ${money(x.cost)}`)].join("\n")
-          : (s.limits ?? []).map((l) => `${l.label}: ${Math.round(l.used)}%${l.left != null ? `, resets in ${left(l.left)}` : ""}`).join("\n");
-        return h_flex().id(`strip-${s.key}`).flex_none().gap(6).items_center().when(Boolean(all), (el) => el.tooltip(all))
+        const thirdParty = s.key === "gemini" && top && !top.label.includes("3rd party")
+          ? (s.limits ?? []).filter((l) => l.label.includes("3rd party")).reduce((a, b) => (!a || b.used > a.used ? b : a), null)
+          : null;
+        const tipLines = s.days
+          ? [SPEND_TIP, ...sum.models.map((x) => `${x.name}: ${money(x.cost)}`)]
+          : [
+            ...(s.limits ?? []).map((l) => `${l.label}: ${Math.round(l.used)}%${l.left != null ? `, resets in ${left(l.left)}` : ""}`),
+            ...(s.limits?.length > 1 ? ["Click to cycle limit window"] : []),
+          ];
+        const all = tipLines.join("\n");
+        return h_flex().id(`strip-${s.key}`).flex_none().gap(6).items_center().px(5).py(2).rounded(5)
+          .when(Boolean(s.limits?.length > 1), (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_click((_e, cx) => this.cycleHeadline(s, cx)))
+          .when(Boolean(all), (el) => el.tooltip(all))
           .child(div().text_color(t.muted).child(s.name))
           .when(Boolean(s.plan), (el) => el.child(div().px(5).py(1).rounded(4).bg(t.raised).text_size(10.5).text_color(t.accent).child(s.plan)))
           .when(Boolean(s.where), (el) => el.child(div().text_size(11).text_color(t.dim).child(s.where)))
           .when(Boolean(s.days), (el) => el.child(div().text_size(11).text_color(t.dim).child(p.tab)).child(div().text_color(t.foreground).child(money(sum.total))))
-          .when(Boolean(top), (el) => el.child(div().text_color(this.color(t, top.used)).child(`${Math.round(top.used)}%`))
-            .when(top.left != null, (el) => el.child(div().text_size(11).text_color(t.dim).child(left(top.left)))));
+          .when(Boolean(top), (el) => el
+            .child(div().text_size(10.5).text_color(t.dim).child(top.label))
+            .child(div().text_color(this.color(t, top.used)).child(`${Math.round(top.used)}%`))
+            .when(top.left != null, (el) => el.child(div().text_size(11).text_color(t.dim).child(left(top.left)))))
+          .when(Boolean(thirdParty), (el) => el
+            .child(div().text_size(10.5).text_color(t.dim).child("· 3P"))
+            .child(div().text_size(11).text_color(this.color(t, thirdParty.used)).child(`${Math.round(thirdParty.used)}%`)));
       }))
+      .when(claudeExpired, (el) => el.child(h_flex().id("strip-claude-expired").flex_none().gap(5).items_center().px(5).py(2).rounded(5)
+        .tooltip("Claude Code OAuth token expired.\nOpen Claude Code once (or send a message) to refresh the token, then click Sync.")
+        .child(div().text_color(t.muted).child("Claude"))
+        .when(Boolean(this.mine?.liveClaude?.plan), (e2) => e2.child(div().px(5).py(1).rounded(4).bg(t.raised).text_size(10.5).text_color(t.accent).child(this.mine.liveClaude.plan)))
+        .child(div().text_size(11).text_color(t.dim).child("re-auth needed"))))
       .when(missingClaude, (el) => el.child(h_flex().id("strip-setup").flex_none().gap(6).items_center().px(7).py(2).rounded(5).cursor_pointer()
         .text_color(t.accent).hover((x) => x.bg(t.hover)).on_click((_e, cx) => this.setUpClaude(cx))
         .tooltip("Turns on Over9k's Claude Code status line, which shows a line under the prompt and saves the limits. Your own comes back when it's off.")
         .child(div().text_color(t.muted).child("Claude")).child("Show its limits")))
-      .when(!this.services.length && !missingClaude, (el) => el.child(div().text_color(t.dim).child("No usage yet: start Claude Code, Codex or Antigravity")));
+      .when(!this.services.length && !missingClaude && !claudeExpired, (el) => el.child(div().text_color(t.dim).child("No usage yet: start Claude Code, Codex or Antigravity")))
+      .child(div().flex_1())
+      .child(h_flex().id("strip-sync").flex_none().gap(5).items_center().px(7).py(2).rounded(5)
+        .cursor_pointer().text_size(11).text_color(this.syncing ? t.accent : t.dim)
+        .hover((x) => x.bg(t.hover).text_color(t.foreground))
+        .tooltip(syncTip)
+        .on_click((_e, cx) => this.manualSync(cx))
+        .child(this.syncing
+          ? svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.accent).spin(900)
+          : svg("mods/over9k-usage/refresh.svg").size(12).flex_none())
+        .child(this.syncing ? "Syncing…" : (syncAge ? `Sync · ${syncAge}` : "Sync")));
   }
 
   // On the rail: a cell per service, its name small over its headline (the limit's
