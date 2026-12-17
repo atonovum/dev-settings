@@ -152,6 +152,11 @@ export default class Tabs extends View {
       cx.notify();
     });
     if (value) {
+      const root = layout();
+      const center = findNode(root, "center");
+      if (center && center.active !== "work") {
+        run("layout.select", { stack: "center", child: "work" });
+      }
       run("layout.select", { stack: "panel-body", child: value });
       run("layout.show", { id: "panel" });
     } else {
