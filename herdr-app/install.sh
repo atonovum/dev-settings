@@ -73,3 +73,9 @@ if [ -d "$HOME/.gemini/antigravity-cli" ]; then
   echo "To show Antigravity (agy) 5h/weekly quota in the bottom bar:"
   echo "  $SCRIPT_DIR/enable-agy-quota.sh on"
 fi
+
+if [ ! -x "$HOME/.local/bin/cockpit" ]; then
+  echo ""
+  echo "Optional: build & install the Antigravity-enabled cockpit fork (atonovum/cockpit):"
+  echo "  $SCRIPT_DIR/install-cockpit.sh"
+fi

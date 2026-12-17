@@ -77,6 +77,9 @@ curl -fsSL https://terminal-browser.sh/install | bash
 
 # Enable Antigravity (agy) 5h/weekly quota reporting for Over9k bottom bar
 ./herdr-app/enable-agy-quota.sh on
+
+# Optional: build & install the Antigravity-enabled cockpit fork (atonovum/cockpit)
+./herdr-app/install-cockpit.sh
 ```
 
 ### Shortcuts & Usage
@@ -86,6 +89,7 @@ curl -fsSL https://terminal-browser.sh/install | bash
 | **Multi-File Viewer & Editor** | Top bar **`Files`** button (click to open tabs, right-click / `Shift+click` to split, **`Edit`** + **`⌘S`** to edit/save, split icon to open beside terminal) |
 | **Ports (SSH Port Forwarding)** | Top bar **`Ports`** button or **`Ctrl+Shift+R`** |
 | **Herdr Swarm (Multi-Agent Board)** | Top bar **`Swarm`** button / **`⌘⌥S`** (side panel), **`⌘⇧S`** (full board overlay), or `/herdr-swarm <task>` inside `agy` / `claude` |
+| **Cockpit (Antigravity Fork)** | Switch layout with **`⌘⇧L`** (`cockpit` / `cockpit-chat`); **`⌘⇧P`** palette, **`⌘⌥0`** Home ↔ Work, **`⌘⌥B`** right panel (`atonovum/cockpit`) |
 | **Insights Dashboard** | Top bar **`Insights`** button |
 | **Over9k Usage Strip (Live Sync)** | Always docked at the bottom (30px); auto-syncs every 3m, click **`↻ Sync`** (or Palette `Usage: Sync Quotas Now`) for instant refresh, click a service to cycle `5h`/`7d`/`3P` |
 | **Claude Usage Popup / Pane** | **`Ctrl+B u`** (popup) or **`Ctrl+B y`** (right split pane) |
