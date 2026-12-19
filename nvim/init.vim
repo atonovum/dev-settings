@@ -54,6 +54,8 @@ Plug 'pangloss/vim-javascript'    " JavaScript support
 Plug 'leafgarland/typescript-vim' " TypeScript syntax
 Plug 'maxmellon/vim-jsx-pretty'   " JS and JSX syntax
 Plug 'jparise/vim-graphql'        " GraphQL syntax
+" markdown preview
+Plug 'iamcco/markdown-preview.nvim', { 'do': 'cd app && npx --yes yarn install' }
 call plug#end()
 
 
@@ -312,3 +314,19 @@ nmap <leader>d :<C-u>call vimspector#DownFrame()<cr>
 nnoremap <C-w> <C-w><C-w>
 
 nmap <expr> <CR> pumvisible() ? "\<C-y>" : "\<CR>"
+
+""" Markdown Preview (open inside Herdr terminal-browser split pane)
+function! OpenMarkdownPreviewInHerdr(url) abort
+  let l:tb = executable('terminal-browser') ? 'terminal-browser' : expand('~/.local/bin/terminal-browser')
+  if executable('herdr-app') && (executable('terminal-browser') || filereadable(expand('~/.local/bin/terminal-browser')))
+    let l:payload = json_encode({'direction': 'right', 'argv': ['sh', '-lc', 'PATH="$HOME/.local/bin:$PATH" exec terminal-browser open "$1"', '_', a:url]})
+    call jobstart(['herdr-app', 'do', 'pane.split', l:payload], {'detach': v:true})
+  elseif executable('terminal-browser') || filereadable(expand('~/.local/bin/terminal-browser'))
+    call jobstart([l:tb, 'open', a:url, '--split', 'right'], {'detach': v:true})
+  else
+    call jobstart(['open', a:url], {'detach': v:true})
+  endif
+endfunction
+let g:mkdp_browserfunc = 'OpenMarkdownPreviewInHerdr'
+let g:mkdp_auto_close = 1
+let g:mkdp_echo_preview_url = 1

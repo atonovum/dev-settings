@@ -292,6 +292,8 @@ export default class Tabs extends View {
     const baseEnabled = shared("workspace.panels") ?? ["files", "changes"];
     const hasPorts = Boolean(findNode(root, "ports"));
     const hasSwarm = Boolean(findNode(root, "swarm"));
+    const filesId = !space?.machine && findNode(root, "project-files") ? "project-files" : "files";
+    const changesId = findNode(root, "project-changes") ? "project-changes" : "changes";
     let enabled = hasPorts && !baseEnabled.includes("ports") ? [...baseEnabled, "ports"] : baseEnabled;
     if (hasSwarm && !enabled.includes("swarm")) enabled = [...enabled, "swarm"];
     const windows = w?.platform === "windows";
@@ -430,8 +432,8 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
-        .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
-        .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+        .when(panelIcons && enabled.includes("files"), el => el.child(panelButton(filesId, "Files", "mods/files/file.svg")))
+        .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton(changesId, "Changes", "mods/changes/changes.svg")))
         .when(panelIcons && hasPorts, el => el.child(panelButton("ports", "Ports", "mods/ports/ports.svg", Number(shared("ports.unseen") ?? 0) > 0)))
         .when(panelIcons && hasSwarm, el => el.child(panelButton("swarm", "Swarm", "mods/swarm/swarm.svg")))
         .when(panelIcons, el => el.child(insightsButton))
