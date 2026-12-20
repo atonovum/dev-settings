@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HERDR_DIR="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 
 mkdir -p "$HERDR_DIR/layouts" "$HERDR_DIR/mods"
+"$SCRIPT_DIR/remove-over9k.sh"
 
 # Symlink custom layout
 rm -f "$HERDR_DIR/layouts/main-multifile.json"
@@ -21,7 +22,6 @@ ln -s "$SCRIPT_DIR/keys.json" "$HERDR_DIR/keys.json"
 MODS=(
   "multi-files"
   "tabs-ports"
-  "over9k-usage"
   "insights"
   "claude-usage"
   "ports"
@@ -66,12 +66,6 @@ if ! command -v terminal-browser >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/ter
   echo ""
   echo "Optional: install terminal-browser (browser inside Herdr panes):"
   echo "  curl -fsSL https://terminal-browser.sh/install | bash"
-fi
-
-if [ -d "$HOME/.gemini/antigravity-cli" ]; then
-  echo ""
-  echo "To show Antigravity (agy) 5h/weekly quota in the bottom bar:"
-  echo "  $SCRIPT_DIR/enable-agy-quota.sh on"
 fi
 
 if [ ! -x "$HOME/.local/bin/cockpit" ]; then

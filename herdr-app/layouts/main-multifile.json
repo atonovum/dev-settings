@@ -451,16 +451,6 @@
       "resizable": false
     }
       ]
-    },
-    {
-      "id": "over9k-usage",
-      "type": "block",
-      "size": {
-        "px": 30
-      },
-      "content": {
-        "mod": "over9k-usage"
-      }
     }
   ],
   "background": "chrome",
